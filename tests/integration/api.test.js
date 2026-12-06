@@ -82,6 +82,9 @@ describe('health and static files', () => {
     assert.equal(res.status, 200);
     assert.equal(res.json.status, 'ok');
     assert.equal(res.json.database, 'ok');
+    assert.equal(res.json.version, require('../../package.json').version);
+    assert.ok('commit' in res.json, '/health reports the deployed commit for the CD job');
+    assert.equal(res.headers.get('cache-control'), 'no-store');
   });
 
   it('serves the home page and CSS with security headers', async () => {

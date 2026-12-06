@@ -107,4 +107,10 @@ describe('config', () => {
     assert.equal(prod.seedCount, 0);
     assert.equal(prod.zipLookupEnabled, false);
   });
+
+  it('reports the deployed commit from Render for the CD health check', () => {
+    assert.equal(loadConfig({}).commit, null);
+    assert.equal(loadConfig({ RENDER_GIT_COMMIT: 'abc123' }).commit, 'abc123');
+    assert.match(loadConfig({}).version, /^\d+\.\d+\.\d+$/);
+  });
 });
