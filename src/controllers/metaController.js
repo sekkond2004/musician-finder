@@ -8,8 +8,8 @@ const AVAILABILITY_LABELS = {
   flexible: 'Flexible',
 };
 
-function registerMetaRoutes(router, { db, lookups, startedAt }) {
-  // NFR5: checked by an uptime monitor.
+function registerMetaRoutes(router, { db, lookups, startedAt, config }) {
+  // NFR5: checked by the uptime workflow and by the CD job after each deploy.
   router.get('/health', (req, res) => {
     let database = 'ok';
     try {
@@ -17,9 +17,12 @@ function registerMetaRoutes(router, { db, lookups, startedAt }) {
     } catch {
       database = 'error';
     }
+    res.setHeader('Cache-Control', 'no-store');
     res.status(database === 'ok' ? 200 : 503).json({
       status: database === 'ok' ? 'ok' : 'degraded',
       database,
+      version: config.version,
+      commit: config.commit,
       uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
     });
   });

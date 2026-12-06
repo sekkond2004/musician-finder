@@ -4,11 +4,16 @@
  * NODE_ENV=production set.
  */
 const path = require('node:path');
+const { version } = require('../package.json');
 
 function loadConfig(env = process.env) {
   const nodeEnv = env.NODE_ENV || 'development';
   return {
     nodeEnv,
+    version,
+    // Render sets RENDER_GIT_COMMIT for every deploy. /health reports it so the
+    // CD job can confirm the commit it just tested is the one that is live.
+    commit: env.RENDER_GIT_COMMIT || env.GIT_COMMIT || null,
     isProduction: nodeEnv === 'production',
     port: Number(env.PORT) || 3000,
     databasePath:
