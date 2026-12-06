@@ -1,0 +1,112 @@
+# CI/CD pipeline (MFEN-12)
+#
+#   Pull request → main : lint → unit + integration tests (70% coverage gate) → smoke test
+#   Push/merge to main  : the same checks, then deploy to Render and verify the
+#                         new commit is live and healthy.
+#
+# See docs/ci-cd.md for how each stage works and how to configure the secrets.
+name: CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A new push to the same PR cancels the older run; runs on main always finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint, test & smoke (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22.16.0 is what Render runs (.node-version); 24.x catches problems
+        # before the next Node LTS upgrade.
+        node: ['22.16.0', '24.x']
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      # The app has zero npm dependencies, so there is no `npm ci` step.
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit + integration tests (fails below 70% coverage)
+        run: npm run test:ci
+
+      - name: Smoke test the production server
+        run: npm run smoke
+
+      - name: Upload coverage report
+        if: always() && matrix.node == '22.16.0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lcov
+          path: lcov.info
+          if-no-files-found: ignore
+          retention-days: 14
+
+  deploy:
+    name: Deploy to Render
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: production
+      url: https://musician-finder.onrender.com
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      APP_URL: https://musician-finder.onrender.com
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Trigger Render deploy
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::notice::RENDER_DEPLOY_HOOK_URL secret is not set, so Render's own auto-deploy builds this commit. Add the secret to make GitHub Actions the only path to production (docs/ci-cd.md)."
+          else
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" -o /dev/null
+            echo "Render deploy triggered for ${GITHUB_SHA::7}."
+          fi
+
+      - name: Wait for ${{ github.sha }} to go live
+        run: |
+          # /health reports the commit Render deployed (RENDER_GIT_COMMIT).
+          # The free instance may be asleep, so each request allows 60 s.
+          for attempt in $(seq 1 60); do
+            body=$(curl -fsS --max-time 60 "$APP_URL/health" || echo '{}')
+            status=$(echo "$body" | jq -r '.status // "unreachable"')
+            commit=$(echo "$body" | jq -r '.commit // ""')
+            echo "attempt $attempt: status=$status commit=${commit:0:7}"
+            if [ "$status" = "ok" ] && [ "$commit" = "$GITHUB_SHA" ]; then
+              echo "Commit ${GITHUB_SHA::7} is live and healthy."
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Timed out waiting for ${GITHUB_SHA::7} to be live at $APP_URL. Check the Render dashboard → Events for a failed build."
+          exit 1
+
+      - name: Smoke test the live site
+        run: SMOKE_URL="$APP_URL" node scripts/smoke-test.js
