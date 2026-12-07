@@ -316,3 +316,23 @@ dl.details dd { margin: 0; }
   .result { grid-template-columns: auto minmax(0, 1fr); }
   .result .distance { grid-column: 2; }
 }
+
+/* Sprint 2: listings */
+.listing-result { display: block; }
+.listing-result .listing-title { font-weight: 700; font-size: 1.05rem; color: var(--ink); text-decoration: none; }
+.listing-result .listing-title:hover { color: var(--brand); text-decoration: underline; }
+.listing-result p { margin: 6px 0; }
+.listing-meta { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.listing-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; justify-content: space-between; }
+.status-badge {
+  display: inline-block;
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: var(--success-soft);
+  color: var(--success);
+}
+.status-badge.closed { background: #ece9e3; color: var(--ink-soft); }
+.status-badge.mine { background: var(--accent-soft); color: var(--accent); }
+.prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }

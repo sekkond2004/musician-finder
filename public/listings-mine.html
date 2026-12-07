@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My listings — Musician Finder</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body data-auth="required">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">♪</span> Musician Finder</a>
+      <nav class="site-nav" id="site-nav" aria-label="Main"></nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="medium stack">
+      <div class="results-head">
+        <h1 class="mt0">My listings</h1>
+        <a class="btn btn-primary" href="/listings/new">Post a listing</a>
+      </div>
+      <p class="lede mt0">Close a listing when you've found someone — it disappears from search but you can reopen it any time.</p>
+      <div class="alert alert-error" id="load-error" role="alert"></div>
+      <ul class="results" id="mine"></ul>
+      <div class="card empty" id="empty" hidden>
+        <p class="mt0">You haven't posted any listings yet.</p>
+        <a class="btn btn-primary" href="/listings/new">Post your first listing</a>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">Musician Finder · Sprint 1 MVP</footer>
+  <script src="/js/common.js"></script>
+  <script src="/js/listings-mine.js"></script>
+</body>
+</html>
