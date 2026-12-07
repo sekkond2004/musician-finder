@@ -140,11 +140,12 @@ class FakeProfileRepository {
   count() {
     return this.rows.size;
   }
-  findCandidates({ box, excludeUserId, instrumentId, genreId, skillLevel }) {
+  findCandidates({ box, excludeUserId, excludeUserIds = [], instrumentId, genreId, skillLevel }) {
     return [...this.rows.values()]
       .filter(
         (p) =>
           p.userId !== excludeUserId &&
+          !excludeUserIds.includes(p.userId) &&
           p.latitude >= box.minLat &&
           p.latitude <= box.maxLat &&
           p.longitude >= box.minLon &&
@@ -305,6 +306,45 @@ class FakeMessageRepository {
   }
 }
 
+class FakeSafetyRepository {
+  constructor() {
+    this.blocks = [];
+    this.reports = [];
+  }
+  block(blockerId, blockedId, now) {
+    if (!this.isBlocked(blockerId, blockedId)) this.blocks.push({ blockerId, blockedId, createdAt: now });
+  }
+  unblock(blockerId, blockedId) {
+    const before = this.blocks.length;
+    this.blocks = this.blocks.filter((b) => !(b.blockerId === blockerId && b.blockedId === blockedId));
+    return this.blocks.length < before;
+  }
+  isBlocked(blockerId, blockedId) {
+    return this.blocks.some((b) => b.blockerId === blockerId && b.blockedId === blockedId);
+  }
+  listBlockedBy(userId) {
+    return this.blocks
+      .filter((b) => b.blockerId === userId)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((b) => ({ id: b.blockedId, displayName: `User ${b.blockedId}`, blockedAt: b.createdAt }));
+  }
+  hiddenUserIds(userId) {
+    const ids = new Set();
+    this.blocks.forEach((b) => {
+      if (b.blockerId === userId) ids.add(b.blockedId);
+      if (b.blockedId === userId) ids.add(b.blockerId);
+    });
+    return [...ids];
+  }
+  createReport(report) {
+    this.reports.push({ id: this.reports.length + 1, ...report, createdAt: report.now });
+    return this.reports.length;
+  }
+  countReportsSince(reporterId, since) {
+    return this.reports.filter((r) => r.reporterId === reporterId && r.createdAt > since).length;
+  }
+}
+
 /** A Response-like object for faking fetch(). */
 function fakeResponse(status, body) {
   return { status, ok: status >= 200 && status < 300, json: async () => body };
@@ -320,6 +360,7 @@ module.exports = {
   FakeProfileRepository,
   FakeListingRepository,
   FakeMessageRepository,
+  FakeSafetyRepository,
   fakeResponse,
   INSTRUMENTS,
   GENRES,

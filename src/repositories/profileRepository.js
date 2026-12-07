@@ -90,11 +90,15 @@ class ProfileRepository {
   /**
    * Profiles inside a lat/lng box that match every filter given.
    * @param {{box:{minLat,maxLat,minLon,maxLon}, excludeUserId:number,
-   *          instrumentId?:number, genreId?:number, skillLevel?:string}} criteria
+   *          excludeUserIds?:number[], instrumentId?:number, genreId?:number, skillLevel?:string}} criteria
    */
-  findCandidates({ box, excludeUserId, instrumentId, genreId, skillLevel }) {
+  findCandidates({ box, excludeUserId, excludeUserIds = [], instrumentId, genreId, skillLevel }) {
     const where = ['p.latitude BETWEEN ? AND ?', 'p.longitude BETWEEN ? AND ?', 'p.user_id <> ?'];
     const params = [box.minLat, box.maxLat, box.minLon, box.maxLon, excludeUserId];
+    if (excludeUserIds.length) {
+      where.push(`p.user_id NOT IN (${excludeUserIds.map(() => '?').join(',')})`);
+      params.push(...excludeUserIds);
+    }
 
     if (instrumentId || skillLevel) {
       const sub = ['pi.profile_id = p.user_id'];
