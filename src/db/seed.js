@@ -71,7 +71,7 @@ function seedReferenceData(db) {
 }
 
 function resetUserData(db) {
-  db.exec('DELETE FROM listing_genres; DELETE FROM listings;');
+  db.exec('DELETE FROM messages; DELETE FROM conversations; DELETE FROM listing_genres; DELETE FROM listings;');
   db.exec('DELETE FROM sessions; DELETE FROM login_attempts; DELETE FROM profile_genres; DELETE FROM profile_instruments; DELETE FROM profiles; DELETE FROM users;');
 }
 
@@ -189,6 +189,39 @@ async function seedDemoMusicians(db, { count = 60, seed = 42 } = {}) {
     const vocals = instruments.find((i) => i.name === 'Vocals') || instruments[0];
     createListing({ ownerId: demoId, zip: loop, instrument: bass, genreIds: genres.slice(0, 2), daysAgo: 2 });
     createListing({ ownerId: demoId, zip: loop, instrument: vocals, genreIds: [genres[1]], daysAgo: 20, status: 'closed' });
+
+    // Two demo conversations (US-8, US-9): one fully read, one with unread
+    // messages so the header badge and inbox highlighting show on first login.
+    const insertConversation = db.prepare(
+      'INSERT INTO conversations (user_low, user_high, created_at, last_message_at) VALUES (?, ?, ?, ?)',
+    );
+    const insertMessage = db.prepare(
+      'INSERT INTO messages (conversation_id, sender_id, body, created_at, read_at) VALUES (?, ?, ?, ?, ?)',
+    );
+    const demoListingId = db.prepare('SELECT id FROM listings WHERE owner_id = ? AND status = ?').get(demoId, 'open').id;
+    const conversation = (otherId, script) => {
+      const [low, high] = demoId < otherId ? [demoId, otherId] : [otherId, demoId];
+      const times = script.map((m) => now - m.minutesAgo * 60 * 1000);
+      const id = Number(insertConversation.run(low, high, times[0], times[times.length - 1]).lastInsertRowid);
+      script.forEach((m, i) =>
+        insertMessage.run(id, m.fromDemo ? demoId : otherId, m.body, times[i], m.unread ? null : times[i] + 60000),
+      );
+    };
+    if (seededIds.length >= 2) {
+      conversation(seededIds[0].id, [
+        { fromDemo: true, minutesAgo: 3 * 24 * 60, body: 'Hey! Saw your profile — want to jam sometime this month?' },
+        { fromDemo: false, minutesAgo: 3 * 24 * 60 - 45, body: 'Definitely. I have a rehearsal space in Pilsen. Saturdays work best for me.' },
+        { fromDemo: true, minutesAgo: 2 * 24 * 60, body: 'Saturday the 14th at 2pm?' },
+        { fromDemo: false, minutesAgo: 2 * 24 * 60 - 30, body: 'Perfect, see you then!' },
+      ]);
+      const asker = seededIds[1].id;
+      const ask = db.prepare('INSERT INTO messages (conversation_id, sender_id, listing_id, body, created_at, read_at) VALUES (?, ?, ?, ?, ?, NULL)');
+      const askAt = now - 90 * 60 * 1000;
+      const [low, high] = demoId < asker ? [demoId, asker] : [asker, demoId];
+      const cid = Number(insertConversation.run(low, high, askAt, askAt + 5 * 60 * 1000).lastInsertRowid);
+      ask.run(cid, asker, demoListingId, "Hi! I play bass and saw your listing. I'm free most weeknights — is the spot still open?", askAt);
+      ask.run(cid, asker, null, 'Here is a recording of my band from last year: https://soundcloud.com/demo-bassist', askAt + 5 * 60 * 1000);
+    }
   });
 
   return count + 1;

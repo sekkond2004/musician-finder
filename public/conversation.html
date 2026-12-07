@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Conversation — Musician Finder</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body data-auth="required">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">♪</span> Musician Finder</a>
+      <nav class="site-nav" id="site-nav" aria-label="Main"></nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="medium stack">
+      <p class="mt0"><a href="/messages">← All messages</a></p>
+      <div class="alert alert-error" id="load-error" role="alert"></div>
+
+      <section class="card thread-card" id="thread-card" hidden aria-labelledby="with-name">
+        <div class="thread-head">
+          <span class="avatar" id="avatar" aria-hidden="true"></span>
+          <div>
+            <h1 class="mt0" id="with-name"></h1>
+            <a class="small" id="profile-link" href="#">View profile</a>
+          </div>
+        </div>
+        <div class="alert alert-info" id="listing-context" hidden></div>
+        <ol class="thread" id="thread" aria-live="polite" aria-label="Messages"></ol>
+        <p class="muted small center" id="thread-empty" hidden>No messages yet — write the first one below.</p>
+
+        <form class="composer" id="composer" novalidate>
+          <div class="alert alert-error" id="form-alert" role="alert"></div>
+          <label for="body" class="sr-only">Message</label>
+          <textarea id="body" name="body" maxlength="2000" placeholder="Write a message…" required></textarea>
+          <div class="field-error" data-error-for="body"></div>
+          <div class="composer-foot">
+            <span class="hint" id="body-count" aria-live="polite">0 / 2000</span>
+            <button type="submit" class="btn btn-primary" id="send-btn">Send</button>
+          </div>
+        </form>
+        <p class="alert alert-info" id="cannot-reply" hidden></p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">Musician Finder · Sprint 1 MVP</footer>
+  <script src="/js/common.js"></script>
+  <script src="/js/conversation.js"></script>
+</body>
+</html>

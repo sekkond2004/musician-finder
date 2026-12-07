@@ -336,3 +336,36 @@ dl.details dd { margin: 0; }
 .status-badge.closed { background: #ece9e3; color: var(--ink-soft); }
 .status-badge.mine { background: var(--accent-soft); color: var(--accent); }
 .prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Sprint 2: messaging */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.nav-badge {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 6px;
+  margin-left: 4px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+}
+.conversation { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; text-decoration: none; color: inherit; }
+.conversation:hover .name { color: var(--brand); text-decoration: underline; }
+.conversation .name { font-weight: 700; color: var(--ink); }
+.conversation .preview { color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conversation.unread { border-left: 4px solid var(--brand); }
+.conversation.unread .preview { color: var(--ink); font-weight: 600; }
+.conversation .when { text-align: right; font-size: 0.85rem; color: var(--ink-soft); }
+.thread-head { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
+.thread { list-style: none; margin: 0; padding: 12px 0; display: flex; flex-direction: column; gap: 10px; max-height: 60vh; overflow-y: auto; }
+.bubble { max-width: 80%; padding: 10px 14px; border-radius: 16px; background: #f1ede6; align-self: flex-start; }
+.bubble.mine { background: var(--accent-soft); align-self: flex-end; }
+.bubble .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble .meta { font-size: 0.75rem; color: var(--ink-soft); margin-top: 4px; }
+.bubble .about { font-size: 0.8rem; margin-bottom: 4px; }
+.composer { border-top: 1px solid var(--line); padding-top: 12px; }
+.composer textarea { min-height: 90px; }
+.composer-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; }

@@ -73,6 +73,21 @@
     return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   };
 
+  /** "Dec 6, 2026, 4:05 PM" for message timestamps. */
+  MF.formatDateTime = function formatDateTime(iso) {
+    if (!iso) return '';
+    return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  };
+
+  /** "just now", "5 min ago", "3 h ago", then a date — for the inbox. */
+  MF.timeAgo = function timeAgo(iso) {
+    const seconds = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
+    if (seconds < 60) return 'just now';
+    if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+    return MF.formatDate(iso);
+  };
+
   /** One listing as a result card (used by the listings search and "My listings"). */
   MF.listingCard = function listingCard(l, { showStatus = false, actions = '' } = {}) {
     const genres = l.genres.map((g) => `<span class="tag">${MF.escape(g.name)}</span>`).join('');
@@ -159,6 +174,14 @@
         link('/dashboard', 'Dashboard') +
         link('/search', 'Find musicians') +
         link('/listings', 'Listings') +
+        // US-8: unread count on every page load.
+        link(
+          '/messages',
+          'Messages' +
+            (me.unreadCount
+              ? ` <span class="nav-badge" aria-label="${me.unreadCount} unread">${me.unreadCount}</span>`
+              : ''),
+        ) +
         link(profileHref, 'My profile') +
         '<button type="button" class="linklike" id="logout-btn">Log out</button>';
       document.getElementById('logout-btn').addEventListener('click', MF.logout);

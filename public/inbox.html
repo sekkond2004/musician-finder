@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Messages — Musician Finder</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body data-auth="required">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">♪</span> Musician Finder</a>
+      <nav class="site-nav" id="site-nav" aria-label="Main"></nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="medium stack">
+      <div class="results-head">
+        <h1 class="mt0">Messages</h1>
+        <span class="muted small" id="unread-summary" aria-live="polite"></span>
+      </div>
+      <p class="lede mt0">Your conversations, most recent first. Your email address is never shared — musicians talk here.</p>
+      <div class="alert alert-error" id="load-error" role="alert"></div>
+      <ul class="results conversations" id="conversations"></ul>
+      <div class="card empty" id="empty" hidden>
+        <p class="mt0">No messages yet. Find a musician or a band listing and say hello.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="/search">Find musicians</a>
+          <a class="btn btn-secondary" href="/listings">Browse listings</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">Musician Finder · Sprint 1 MVP</footer>
+  <script src="/js/common.js"></script>
+  <script src="/js/inbox.js"></script>
+</body>
+</html>
