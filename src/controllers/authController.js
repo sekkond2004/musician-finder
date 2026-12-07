@@ -4,7 +4,7 @@
  */
 const { requireAuth, setSessionCookie, clearSessionCookie } = require('../middleware');
 
-function registerAuthRoutes(router, { authService, profileService, config }) {
+function registerAuthRoutes(router, { authService, profileService, messageService, config }) {
   router.post('/api/auth/register', async (req, res) => {
     const { user, token, expiresAt } = await authService.register(req.body);
     setSessionCookie(res, token, expiresAt, config);
@@ -32,6 +32,8 @@ function registerAuthRoutes(router, { authService, profileService, config }) {
       user: { id: req.user.id, email: req.user.email, createdAt: req.user.createdAt },
       hasProfile: Boolean(profile),
       displayName: profile ? profile.displayName : null,
+      // US-8: the header shows this on every page load.
+      unreadCount: messageService.unreadCount(req.user.id),
     });
   });
 }

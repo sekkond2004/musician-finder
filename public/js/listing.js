@@ -52,9 +52,16 @@
         }
       });
     } else {
-      actions.innerHTML = `<a class="btn btn-secondary" href="/musicians/${listing.owner.id}">View ${MF.escape(
-        listing.owner.displayName,
-      )}'s profile</a>`;
+      // US-8: message the poster from the listing; the message remembers which listing it's about.
+      actions.innerHTML =
+        (listing.status === 'open'
+          ? `<a class="btn btn-primary" href="/messages/new?to=${listing.owner.id}&listing=${listing.id}">Message ${MF.escape(
+              listing.owner.displayName.split(' ')[0],
+            )}</a>`
+          : '') +
+        `<a class="btn btn-secondary" href="/musicians/${listing.owner.id}">View ${MF.escape(
+          listing.owner.displayName,
+        )}'s profile</a>`;
     }
     document.getElementById('listing').hidden = false;
   }

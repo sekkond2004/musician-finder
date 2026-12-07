@@ -230,6 +230,81 @@ class FakeListingRepository {
   }
 }
 
+class FakeMessageRepository {
+  constructor(listings) {
+    this.listings = listings;
+    this.conversations = [];
+    this.messages = [];
+  }
+  pair(a, b) {
+    return a < b ? [a, b] : [b, a];
+  }
+  findConversationBetween(a, b) {
+    const [lo, hi] = this.pair(a, b);
+    const c = this.conversations.find((x) => x.userIds[0] === lo && x.userIds[1] === hi);
+    return c ? c.id : null;
+  }
+  findConversation(id) {
+    return this.conversations.find((c) => c.id === id) || null;
+  }
+  addMessage({ senderId, recipientId, body, listingId = null, now }) {
+    let conversationId = this.findConversationBetween(senderId, recipientId);
+    if (!conversationId) {
+      conversationId = this.conversations.length + 1;
+      this.conversations.push({ id: conversationId, userIds: this.pair(senderId, recipientId), createdAt: now, lastMessageAt: now });
+    } else {
+      this.findConversation(conversationId).lastMessageAt = now;
+    }
+    const messageId = this.messages.length + 1;
+    this.messages.push({ id: messageId, conversationId, senderId, body, listingId, createdAt: now, readAt: null });
+    return { conversationId, messageId };
+  }
+  sentSince(senderId, since) {
+    return this.messages.filter((m) => m.senderId === senderId && m.createdAt > since).map((m) => m.createdAt).sort((a, b) => a - b);
+  }
+  listMessages(conversationId) {
+    return this.messages
+      .filter((m) => m.conversationId === conversationId)
+      .map((m) => {
+        const l = m.listingId && this.listings ? this.listings.findById(m.listingId) : null;
+        return { ...m, listing: m.listingId ? { id: m.listingId, title: l ? l.title : null } : null };
+      });
+  }
+  markRead(conversationId, readerId, now) {
+    let n = 0;
+    this.messages.forEach((m) => {
+      if (m.conversationId === conversationId && m.senderId !== readerId && m.readAt === null) {
+        m.readAt = now;
+        n += 1;
+      }
+    });
+    return n;
+  }
+  unreadCount(userId) {
+    return this.messages.filter((m) => {
+      const c = this.findConversation(m.conversationId);
+      return c.userIds.includes(userId) && m.senderId !== userId && m.readAt === null;
+    }).length;
+  }
+  listConversations(userId) {
+    return this.conversations
+      .filter((c) => c.userIds.includes(userId))
+      .sort((a, b) => b.lastMessageAt - a.lastMessageAt || b.id - a.id)
+      .map((c) => {
+        const msgs = this.messages.filter((m) => m.conversationId === c.id);
+        const last = msgs[msgs.length - 1];
+        const otherId = c.userIds.find((u) => u !== userId);
+        return {
+          id: c.id,
+          lastMessageAt: c.lastMessageAt,
+          otherUser: { id: otherId, displayName: `User ${otherId}` },
+          lastMessage: { body: last.body, senderId: last.senderId, createdAt: last.createdAt },
+          unreadCount: msgs.filter((m) => m.senderId !== userId && m.readAt === null).length,
+        };
+      });
+  }
+}
+
 /** A Response-like object for faking fetch(). */
 function fakeResponse(status, body) {
   return { status, ok: status >= 200 && status < 300, json: async () => body };
@@ -244,6 +319,7 @@ module.exports = {
   FakeLookupRepository,
   FakeProfileRepository,
   FakeListingRepository,
+  FakeMessageRepository,
   fakeResponse,
   INSTRUMENTS,
   GENRES,

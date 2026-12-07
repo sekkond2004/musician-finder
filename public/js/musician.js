@@ -53,10 +53,10 @@
   if (musician.isOwnProfile) {
     actions.innerHTML = '<a class="btn btn-primary" href="/profile/edit">Edit profile</a>';
   } else {
-    actions.innerHTML = `<button type="button" class="btn btn-primary" disabled aria-describedby="message-note">Message ${MF.escape(
+    // US-5 / US-8: the Message button opens a conversation with this musician.
+    actions.innerHTML = `<a class="btn btn-primary" href="/messages/new?to=${musician.id}">Message ${MF.escape(
       musician.displayName.split(' ')[0],
-    )}</button>`;
-    document.getElementById('message-note').hidden = false;
+    )}</a>`;
   }
   document.getElementById('profile').hidden = false;
 })();

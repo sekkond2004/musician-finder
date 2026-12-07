@@ -99,3 +99,30 @@ CREATE TABLE IF NOT EXISTS listing_genres (
   PRIMARY KEY (listing_id, genre_id)
 );
 CREATE INDEX IF NOT EXISTS idx_listing_genres_genre ON listing_genres(genre_id);
+
+-- Sprint 2: messaging (US-8, US-9). One conversation per pair of users;
+-- user_low < user_high so the pair is stored once whichever side starts it.
+CREATE TABLE IF NOT EXISTS conversations (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_low        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_high       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at      INTEGER NOT NULL,
+  last_message_at INTEGER NOT NULL,
+  UNIQUE (user_low, user_high),
+  CHECK (user_low < user_high)
+);
+CREATE INDEX IF NOT EXISTS idx_conversations_low ON conversations(user_low, last_message_at);
+CREATE INDEX IF NOT EXISTS idx_conversations_high ON conversations(user_high, last_message_at);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  sender_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  listing_id      INTEGER REFERENCES listings(id) ON DELETE SET NULL, -- set when sent from a listing
+  body            TEXT    NOT NULL,
+  created_at      INTEGER NOT NULL,
+  read_at         INTEGER                                        -- NULL = unread by the recipient
+);
+CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id);
+CREATE INDEX IF NOT EXISTS idx_messages_sender_time ON messages(sender_id, created_at); -- 30/hour limit
+CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages(conversation_id, read_at);
