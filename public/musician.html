@@ -44,9 +44,41 @@
           <dd id="links"></dd>
         </dl>
 
+        <div class="alert alert-info" id="blocked-notice" hidden>
+          You blocked this musician. They can't message you and you won't see each other in search.
+          <button type="button" class="btn btn-secondary btn-small" id="unblock-btn">Unblock</button>
+        </div>
         <div class="actions" id="actions"></div>
         <p class="small muted mt0" id="message-note">Messages stay inside Musician Finder — email addresses and ZIP codes are never shown.</p>
       </article>
+
+      <section class="card stack safety" id="safety" aria-labelledby="safety-heading" hidden>
+        <h2 id="safety-heading" class="mt0">Safety</h2>
+        <div class="alert alert-success" id="safety-notice" role="status"></div>
+        <p class="small muted mt0">Blocking stops this musician messaging you and hides you from each other's search. Reports go to the Musician Finder team.</p>
+        <div class="actions" id="safety-actions">
+          <button type="button" class="btn btn-secondary" id="block-btn">Block</button>
+          <button type="button" class="btn btn-secondary" id="report-toggle" aria-expanded="false" aria-controls="report-form">Report</button>
+        </div>
+        <form class="stack" id="report-form" novalidate hidden>
+          <div class="alert alert-error" id="report-alert" role="alert"></div>
+          <div>
+            <label for="reason">Reason *</label>
+            <select id="reason" name="reason" required><option value="">Choose a reason…</option></select>
+            <div class="field-error" data-error-for="reason"></div>
+          </div>
+          <div>
+            <label for="details">Details <span class="hint">Optional unless you chose "Something else". Up to 1,000 characters.</span></label>
+            <textarea id="details" name="details" maxlength="1000"></textarea>
+            <div class="field-error" data-error-for="details"></div>
+          </div>
+          <label class="check" style="align-self:flex-start"><input type="checkbox" name="block" id="also-block" checked> Also block this musician</label>
+          <div class="actions">
+            <button type="submit" class="btn btn-primary" id="report-submit">Send report</button>
+            <button type="button" class="btn btn-secondary" id="report-cancel">Cancel</button>
+          </div>
+        </form>
+      </section>
     </div>
   </main>
 
