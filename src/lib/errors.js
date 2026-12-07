@@ -29,6 +29,13 @@ class AuthError extends AppError {
   }
 }
 
+class ForbiddenError extends AppError {
+  constructor(message = "You don't have permission to do that.", code = 'FORBIDDEN') {
+    super(403, code, message);
+    this.name = 'ForbiddenError';
+  }
+}
+
 class NotFoundError extends AppError {
   constructor(message = 'Not found.') {
     super(404, 'NOT_FOUND', message);
@@ -54,6 +61,7 @@ module.exports = {
   AppError,
   ValidationError,
   AuthError,
+  ForbiddenError,
   NotFoundError,
   ConflictError,
   RateLimitError,

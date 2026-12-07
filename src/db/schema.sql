@@ -1,4 +1,4 @@
--- Musician Finder schema (Sprint 1).
+-- Musician Finder schema.
 -- Mirrors the database design in the project plan. Sprint 2 adds listings,
 -- conversations and messages; Sprint 3 adds blocks and reports.
 
@@ -73,3 +73,29 @@ CREATE TABLE IF NOT EXISTS profile_genres (
   PRIMARY KEY (profile_id, genre_id)
 );
 CREATE INDEX IF NOT EXISTS idx_profile_genres_genre ON profile_genres(genre_id);
+
+-- Sprint 2: band "looking for" listings (US-6, US-7).
+-- Timestamps are epoch milliseconds from the injected clock so tests control time.
+CREATE TABLE IF NOT EXISTS listings (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title         TEXT    NOT NULL,
+  instrument_id INTEGER NOT NULL REFERENCES instruments(id),
+  description   TEXT    NOT NULL,
+  zip           TEXT    NOT NULL,
+  latitude      REAL    NOT NULL,
+  longitude     REAL    NOT NULL,
+  status        TEXT    NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER NOT NULL,
+  closed_at     INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_listings_open_location ON listings(status, latitude, longitude);
+CREATE INDEX IF NOT EXISTS idx_listings_owner ON listings(owner_id);
+
+CREATE TABLE IF NOT EXISTS listing_genres (
+  listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+  genre_id   INTEGER NOT NULL REFERENCES genres(id),
+  PRIMARY KEY (listing_id, genre_id)
+);
+CREATE INDEX IF NOT EXISTS idx_listing_genres_genre ON listing_genres(genre_id);
