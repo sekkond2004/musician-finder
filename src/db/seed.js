@@ -71,7 +71,7 @@ function seedReferenceData(db) {
 }
 
 function resetUserData(db) {
-  db.exec('DELETE FROM messages; DELETE FROM conversations; DELETE FROM listing_genres; DELETE FROM listings;');
+  db.exec('DELETE FROM reports; DELETE FROM blocks; DELETE FROM messages; DELETE FROM conversations; DELETE FROM listing_genres; DELETE FROM listings;');
   db.exec('DELETE FROM sessions; DELETE FROM login_attempts; DELETE FROM profile_genres; DELETE FROM profile_instruments; DELETE FROM profiles; DELETE FROM users;');
 }
 

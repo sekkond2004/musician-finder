@@ -6,14 +6,20 @@ const { ValidationError, AppError } = require('../lib/errors');
 const { SKILL_LEVELS, DISTANCE_OPTIONS, toId } = require('../lib/validation');
 const { haversineMiles, boundingBox } = require('../lib/geo');
 const { toPublicProfile } = require('./profileService');
+const { NO_BLOCKS } = require('./safetyService');
 
 const PAGE_SIZE = 20;
 const DEFAULT_DISTANCE = 25;
 
 class SearchService {
-  /** @param {{profiles: import('../repositories/profileRepository').ProfileRepository}} deps */
-  constructor({ profiles }) {
+  /**
+   * @param {object} deps
+   * @param {import('../repositories/profileRepository').ProfileRepository} deps.profiles
+   * @param {import('./safetyService').SafetyService} [deps.safety] hides blocked users (US-10)
+   */
+  constructor({ profiles, safety = NO_BLOCKS }) {
     this.profiles = profiles;
+    this.safety = safety;
   }
 
   /** Validate raw query-string values into typed filters. */
@@ -58,6 +64,8 @@ class SearchService {
     const candidates = this.profiles.findCandidates({
       box: boundingBox(viewer, filters.distance),
       excludeUserId: viewerId,
+      // US-10: neither side of a block appears in the other's search.
+      excludeUserIds: this.safety.hiddenUserIds(viewerId),
       instrumentId: filters.instrumentId,
       genreId: filters.genreId,
       skillLevel: filters.skillLevel,

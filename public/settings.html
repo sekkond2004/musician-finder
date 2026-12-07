@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings — Musician Finder</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body data-auth="required">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">♪</span> Musician Finder</a>
+      <nav class="site-nav" id="site-nav" aria-label="Main"></nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="medium stack">
+      <h1 class="mt0">Settings</h1>
+      <section class="card stack" aria-labelledby="account-heading">
+        <h2 id="account-heading" class="mt0">Account</h2>
+        <p class="mt0" id="account-line"></p>
+        <div class="actions">
+          <a class="btn btn-secondary" href="/profile/edit">Edit profile</a>
+          <a class="btn btn-secondary" href="/listings/mine">My listings</a>
+        </div>
+      </section>
+      <section class="card stack" aria-labelledby="blocked-heading" id="blocked">
+        <h2 id="blocked-heading" class="mt0">Blocked musicians</h2>
+        <p class="muted mt0">People you block can't message you, and neither of you appears in the other's search or listings. They aren't told that you blocked them.</p>
+        <div class="alert alert-success" id="notice" role="status"></div>
+        <div class="alert alert-error" id="load-error" role="alert"></div>
+        <ul class="blocked-list" id="blocked-list"></ul>
+        <p class="muted mt0" id="none-blocked" hidden>You haven't blocked anyone.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">Musician Finder · Sprint 1 MVP</footer>
+  <script src="/js/common.js"></script>
+  <script src="/js/settings.js"></script>
+</body>
+</html>

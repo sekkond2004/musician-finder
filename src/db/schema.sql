@@ -126,3 +126,27 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id);
 CREATE INDEX IF NOT EXISTS idx_messages_sender_time ON messages(sender_id, created_at); -- 30/hour limit
 CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages(conversation_id, read_at);
+
+-- Sprint 3: safety (US-10). A block works in both directions: neither user
+-- can message the other or see the other in search.
+CREATE TABLE IF NOT EXISTS blocks (
+  blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (blocker_id, blocked_id),
+  CHECK (blocker_id <> blocked_id)
+);
+CREATE INDEX IF NOT EXISTS idx_blocks_blocked ON blocks(blocked_id);
+
+-- Reports are kept for moderators even if the reporter later unblocks.
+CREATE TABLE IF NOT EXISTS reports (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reported_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reason      TEXT    NOT NULL CHECK (reason IN ('spam','harassment','inappropriate','fake-profile','scam','other')),
+  details     TEXT    NOT NULL DEFAULT '',
+  status      TEXT    NOT NULL DEFAULT 'open' CHECK (status IN ('open','reviewed')),
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_reports_reported ON reports(reported_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_reports_reporter ON reports(reporter_id, created_at);

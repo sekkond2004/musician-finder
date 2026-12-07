@@ -50,13 +50,105 @@
     : '<span class="muted">None yet</span>';
 
   const actions = document.getElementById('actions');
+  document.getElementById('blocked-notice').hidden = !musician.blockedByMe;
   if (musician.isOwnProfile) {
     actions.innerHTML = '<a class="btn btn-primary" href="/profile/edit">Edit profile</a>';
   } else {
-    // US-5 / US-8: the Message button opens a conversation with this musician.
-    actions.innerHTML = `<a class="btn btn-primary" href="/messages/new?to=${musician.id}">Message ${MF.escape(
+    // US-5 / US-8: the Message button opens a conversation with this musician
+    // (hidden while I have them blocked — US-10).
+    if (!musician.blockedByMe) actions.innerHTML = `<a class="btn btn-primary" href="/messages/new?to=${musician.id}">Message ${MF.escape(
       musician.displayName.split(' ')[0],
     )}</a>`;
   }
   document.getElementById('profile').hidden = false;
+  if (!musician.isOwnProfile) setUpSafety(musician, opts);
 })();
+
+/** US-10: block, unblock and report controls for another musician's profile. */
+function setUpSafety(musician, opts) {
+  const section = document.getElementById('safety');
+  const notice = document.getElementById('safety-notice');
+  const form = document.getElementById('report-form');
+  const toggle = document.getElementById('report-toggle');
+  const blockBtn = document.getElementById('block-btn');
+  const reload = (message) => {
+    sessionStorage.setItem('mf-safety-notice', message);
+    window.location.reload();
+  };
+
+  form.reason.insertAdjacentHTML(
+    'beforeend',
+    opts.reportReasons.map((r) => `<option value="${MF.escape(r.key)}">${MF.escape(r.label)}</option>`).join(''),
+  );
+  blockBtn.hidden = musician.blockedByMe;
+  form.block.closest('label').hidden = musician.blockedByMe;
+  section.hidden = false;
+
+  const pending = sessionStorage.getItem('mf-safety-notice');
+  if (pending) {
+    sessionStorage.removeItem('mf-safety-notice');
+    MF.setAlert(notice, pending, 'success');
+  }
+  if (window.location.hash === '#safety') section.scrollIntoView();
+
+  blockBtn.addEventListener('click', async () => {
+    MF.setBusy(blockBtn, true);
+    try {
+      await MF.api('/api/blocks', { method: 'POST', body: { userId: musician.id } });
+      reload(`You blocked ${musician.displayName}. You can unblock them any time in Settings.`);
+    } catch (err) {
+      MF.setBusy(blockBtn, false);
+      MF.setAlert(notice, err.message, 'error');
+    }
+  });
+
+  document.getElementById('unblock-btn').addEventListener('click', async (e) => {
+    MF.setBusy(e.target, true);
+    try {
+      await MF.api(`/api/blocks/${musician.id}`, { method: 'DELETE' });
+      reload(`${musician.displayName} is unblocked.`);
+    } catch (err) {
+      MF.setBusy(e.target, false);
+      MF.setAlert(notice, err.message, 'error');
+    }
+  });
+
+  const showForm = (show) => {
+    form.hidden = !show;
+    toggle.setAttribute('aria-expanded', String(show));
+    if (show) form.reason.focus();
+  };
+  toggle.addEventListener('click', () => showForm(form.hidden));
+  document.getElementById('report-cancel').addEventListener('click', () => showForm(false));
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const alertBox = document.getElementById('report-alert');
+    MF.setAlert(alertBox, '');
+    const submit = document.getElementById('report-submit');
+    MF.setBusy(submit, true, 'Sending…');
+    try {
+      const result = await MF.api('/api/reports', {
+        method: 'POST',
+        body: {
+          userId: musician.id,
+          reason: form.reason.value,
+          details: form.details.value,
+          block: !musician.blockedByMe && form.block.checked,
+        },
+      });
+      const message = `Thanks — your report was sent.${result.blocked ? ` ${musician.displayName} is blocked.` : ''}`;
+      if (result.blocked && !musician.blockedByMe) reload(message);
+      else {
+        MF.setBusy(submit, false);
+        form.reset();
+        showForm(false);
+        MF.setAlert(notice, message, 'success');
+      }
+    } catch (err) {
+      MF.setBusy(submit, false);
+      MF.setAlert(alertBox, err.message);
+      MF.showFieldErrors(form, err.fields);
+    }
+  });
+}

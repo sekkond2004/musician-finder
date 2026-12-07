@@ -11,8 +11,9 @@
  * Dependencies are injected (repositories, clock, config) so the rules — in
  * particular the hourly rate limit — are unit tested with a fake clock.
  */
-const { ValidationError, NotFoundError, AppError, RateLimitError } = require('../lib/errors');
+const { ValidationError, NotFoundError, AppError, RateLimitError, ForbiddenError } = require('../lib/errors');
 const { toId } = require('../lib/validation');
+const { NO_BLOCKS } = require('./safetyService');
 
 const PREVIEW_LENGTH = 120;
 const iso = (ms) => (ms === null || ms === undefined ? null : new Date(ms).toISOString());
@@ -25,8 +26,10 @@ class MessageService {
    * @param {import('../repositories/listingRepository').ListingRepository} deps.listings
    * @param {{now:() => number}} deps.clock
    * @param {{messaging:{maxLength:number, maxPerWindow:number, windowMs:number}}} deps.config
+   * @param {import('./safetyService').SafetyService} [deps.safety]
    */
-  constructor({ messages, profiles, listings, clock, config }) {
+  constructor({ messages, profiles, listings, clock, config, safety = NO_BLOCKS }) {
+    this.safety = safety;
     this.messages = messages;
     this.profiles = profiles;
     this.listings = listings;
@@ -61,10 +64,15 @@ class MessageService {
   }
 
   /**
-   * Can `senderId` message `recipientId`? Extended by blocking in US-10.
-   * Throws an AppError when the answer is no.
+   * US-10: a blocked user can't message me (and I can't message someone I
+   * blocked). The error doesn't say which side blocked, so a blocked user
+   * can't confirm they were blocked.
    */
-  assertCanMessage() {}
+  assertCanMessage(senderId, recipientId) {
+    if (this.safety.isEitherBlocked(senderId, recipientId)) {
+      throw new ForbiddenError("You can't message this musician.", 'BLOCKED');
+    }
+  }
 
   /** US-8: send a message to another musician (starts or continues a conversation). */
   send(senderId, { recipientId, body, listingId } = {}) {
@@ -134,9 +142,14 @@ class MessageService {
     return { id: userId, displayName: profile ? profile.displayName : 'Former member' };
   }
 
-  /** Extra fields a conversation needs for the viewer (blocking status in US-10). */
-  relationship() {
-    return { canReply: true };
+  /** US-10: whether the viewer can reply, and why not. */
+  relationship(viewerId, otherId) {
+    const { blockedByMe, blockedMe } = this.safety.status(viewerId, otherId);
+    if (blockedByMe) {
+      return { canReply: false, blockedByMe: true, blockReason: 'You blocked this musician. Unblock them in Settings to message them again.' };
+    }
+    if (blockedMe) return { canReply: false, blockedByMe: false, blockReason: "You can't reply to this conversation." };
+    return { canReply: true, blockedByMe: false };
   }
 
   /** US-9: the inbox, most recent conversation first, with unread counts. */

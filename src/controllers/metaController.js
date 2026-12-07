@@ -1,5 +1,5 @@
 /** Health check and the lookup lists the forms need. */
-const { SKILL_LEVELS, AVAILABILITY_OPTIONS, DISTANCE_OPTIONS } = require('../lib/validation');
+const { SKILL_LEVELS, AVAILABILITY_OPTIONS, DISTANCE_OPTIONS, REPORT_REASONS } = require('../lib/validation');
 
 const AVAILABILITY_LABELS = {
   'weekday-daytime': 'Weekday daytime',
@@ -35,6 +35,7 @@ function registerMetaRoutes(router, { db, lookups, startedAt, config }) {
       skillLevels: SKILL_LEVELS,
       availability: AVAILABILITY_OPTIONS.map((key) => ({ key, label: AVAILABILITY_LABELS[key] })),
       distances: DISTANCE_OPTIONS,
+      reportReasons: REPORT_REASONS,
     });
   });
 }

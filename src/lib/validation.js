@@ -8,6 +8,15 @@ const ZIP_PATTERN = /^\d{5}$/;
 const SKILL_LEVELS = ['beginner', 'intermediate', 'advanced', 'professional'];
 const AVAILABILITY_OPTIONS = ['weekday-daytime', 'weekday-evenings', 'weekends', 'flexible'];
 const DISTANCE_OPTIONS = [5, 10, 25, 50];
+// US-10: reasons a user can pick when reporting someone (keys match the reports.reason CHECK).
+const REPORT_REASONS = [
+  { key: 'spam', label: 'Spam or advertising' },
+  { key: 'harassment', label: 'Harassment or bullying' },
+  { key: 'inappropriate', label: 'Inappropriate or offensive content' },
+  { key: 'fake-profile', label: 'Fake profile or impersonation' },
+  { key: 'scam', label: 'Scam or asking for money' },
+  { key: 'other', label: 'Something else' },
+];
 const PASSWORD_MIN_LENGTH = 8;
 const PASSWORD_MAX_LENGTH = 128;
 
@@ -45,6 +54,7 @@ module.exports = {
   SKILL_LEVELS,
   AVAILABILITY_OPTIONS,
   DISTANCE_OPTIONS,
+  REPORT_REASONS,
   PASSWORD_MIN_LENGTH,
   PASSWORD_MAX_LENGTH,
   isNonEmptyString,

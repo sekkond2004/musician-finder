@@ -14,6 +14,7 @@
 const { ValidationError, NotFoundError, ForbiddenError, AppError } = require('../lib/errors');
 const { DISTANCE_OPTIONS, isNonEmptyString, toId } = require('../lib/validation');
 const { haversineMiles, boundingBox, roundMiles } = require('../lib/geo');
+const { NO_BLOCKS } = require('./safetyService');
 
 const LIMITS = { title: 80, description: 1000, genres: 5, preview: 160 };
 const PAGE_SIZE = 20;
@@ -37,8 +38,10 @@ class ListingService {
    * @param {import('../repositories/lookupRepository').LookupRepository} deps.lookups
    * @param {import('./geocodingService').GeocodingService} deps.geocoder
    * @param {{now:() => number}} deps.clock
+   * @param {import('./safetyService').SafetyService} [deps.safety]
    */
-  constructor({ listings, profiles, lookups, geocoder, clock }) {
+  constructor({ listings, profiles, lookups, geocoder, clock, safety = NO_BLOCKS }) {
+    this.safety = safety;
     this.listings = listings;
     this.profiles = profiles;
     this.lookups = lookups;
@@ -175,7 +178,10 @@ class ListingService {
   getListing(viewerId, listingId) {
     const id = toId(listingId);
     const listing = id ? this.listings.findById(id) : null;
-    if (!listing) throw new NotFoundError('That listing could not be found.');
+    // US-10: listings from someone on either side of a block are hidden like they don't exist.
+    if (!listing || (listing.ownerId !== viewerId && this.safety.isEitherBlocked(viewerId, listing.ownerId))) {
+      throw new NotFoundError('That listing could not be found.');
+    }
     return this.present(listing, viewerId, this.profiles.findByUserId(viewerId));
   }
 
@@ -210,9 +216,9 @@ class ListingService {
     return filters;
   }
 
-  /** IDs whose listings this viewer must not see (extended by blocking in US-10). */
-  hiddenOwnerIds() {
-    return [];
+  /** US-10: owners whose listings this viewer must not see (either side of a block). */
+  hiddenOwnerIds(viewerId) {
+    return this.safety.hiddenUserIds(viewerId);
   }
 
   /** US-7: open listings near the viewer, nearest first (ties: newest first), 20 per page. */

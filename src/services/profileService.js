@@ -10,6 +10,7 @@ const {
   toId,
 } = require('../lib/validation');
 const { haversineMiles, roundMiles } = require('../lib/geo');
+const { NO_BLOCKS } = require('./safetyService');
 
 const LIMITS = {
   displayName: 60,
@@ -42,11 +43,13 @@ class ProfileService {
    * @param {import('../repositories/profileRepository').ProfileRepository} deps.profiles
    * @param {import('../repositories/lookupRepository').LookupRepository} deps.lookups
    * @param {import('./geocodingService').GeocodingService} deps.geocoder
+   * @param {import('./safetyService').SafetyService} [deps.safety]
    */
-  constructor({ profiles, lookups, geocoder }) {
+  constructor({ profiles, lookups, geocoder, safety = NO_BLOCKS }) {
     this.profiles = profiles;
     this.lookups = lookups;
     this.geocoder = geocoder;
+    this.safety = safety;
   }
 
   getOwnProfile(userId) {
@@ -159,9 +162,15 @@ class ProfileService {
     const id = toId(targetUserId);
     const target = id ? this.profiles.findByUserId(id) : null;
     if (!target) throw new NotFoundError('That musician could not be found.');
+    const isOwnProfile = viewerId === target.userId;
+    // US-10: someone who blocked me disappears for me, exactly as if they didn't exist.
+    const { blockedByMe, blockedMe } = isOwnProfile
+      ? { blockedByMe: false, blockedMe: false }
+      : this.safety.status(viewerId, target.userId);
+    if (blockedMe) throw new NotFoundError('That musician could not be found.');
     const viewer = this.profiles.findByUserId(viewerId);
     const distance = viewer ? haversineMiles(viewer, target) : null;
-    return { ...toPublicProfile(target, distance), isOwnProfile: viewerId === target.userId };
+    return { ...toPublicProfile(target, distance), isOwnProfile, blockedByMe };
   }
 }
 

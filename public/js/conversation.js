@@ -36,6 +36,7 @@
     document.title = `${other.displayName} — Messages — Musician Finder`;
     document.getElementById('with-name').textContent = other.displayName;
     document.getElementById('profile-link').href = `/musicians/${other.id}`;
+    document.getElementById('safety-link').href = `/musicians/${other.id}#safety`;
     const avatar = document.getElementById('avatar');
     avatar.textContent = MF.initials(other.displayName);
     avatar.style.background = MF.avatarColor(other.id);

@@ -183,6 +183,7 @@
               : ''),
         ) +
         link(profileHref, 'My profile') +
+        link('/settings', 'Settings') +
         '<button type="button" class="linklike" id="logout-btn">Log out</button>';
       document.getElementById('logout-btn').addEventListener('click', MF.logout);
     } else {
