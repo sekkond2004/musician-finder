@@ -3,6 +3,8 @@
  * session lookup, auth guards, logging and error handling.
  */
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const { parseCookies, decorateResponse, readJsonBody } = require('../lib/http');
 const { AppError, AuthError } = require('../lib/errors');
 
@@ -36,13 +38,33 @@ function securityHeaders({ isProduction }) {
   };
 }
 
-/** One log line per request: method, path, status, duration and request id. */
-function requestLogger(logger) {
+const SLOW_REQUEST_MS = 1000; // NFR1: pages and searches should answer within a second
+
+/**
+ * MFEN-13: one structured log line per request (method, path, status,
+ * duration, request id, user id) and a metrics sample for /health. Requests
+ * slower than a second are logged as warnings so they stand out in Render's
+ * log search. /health itself is not logged — the uptime monitor would drown
+ * out real traffic.
+ */
+function requestLogger(logger, metrics) {
   return (req, res, next) => {
     const start = process.hrtime.bigint();
     res.on('finish', () => {
-      const ms = Number(process.hrtime.bigint() - start) / 1e6;
-      logger.info(`${req.method} ${req.path} ${res.statusCode} ${ms.toFixed(1)}ms id=${req.id}`);
+      const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
+      if (metrics) metrics.record({ status: res.statusCode, durationMs });
+      if (req.path === '/health') return;
+      const fields = {
+        requestId: req.id,
+        method: req.method,
+        path: req.path,
+        status: res.statusCode,
+        ms: Math.round(durationMs * 10) / 10,
+        userId: req.user ? req.user.id : undefined,
+      };
+      const message = `${req.method} ${req.path} ${res.statusCode} ${fields.ms}ms`;
+      if (durationMs > SLOW_REQUEST_MS) logger.warn(`Slow request: ${message}`, fields);
+      else logger.info(message, fields);
     });
     next();
   };
@@ -119,10 +141,18 @@ function notFound(publicDir) {
 }
 
 /**
- * NFR5: server errors are logged with the request id; the user gets a plain
- * message (never a stack trace).
+ * NFR5 / MFEN-13: server errors are logged with the request id and stack and
+ * recorded for /health; the user gets a plain message (never a stack trace).
+ * API calls get JSON; page requests get the friendly 500 page, which shows
+ * the request id so a user can quote it when reporting a problem.
  */
-function errorHandler(logger) {
+function errorHandler(logger, { metrics, publicDir } = {}) {
+  let errorPage = null;
+  try {
+    errorPage = publicDir ? fs.readFileSync(path.join(publicDir, '500.html'), 'utf8') : null;
+  } catch {
+    errorPage = null;
+  }
   // eslint-disable-next-line no-unused-vars
   return (err, req, res, next) => {
     if (res.headersSent) {
@@ -138,7 +168,23 @@ function errorHandler(logger) {
       });
       return;
     }
-    logger.error(`Unhandled error id=${req.id} ${req.method} ${req.path}: ${err && err.stack ? err.stack : err}`);
+    const message = err && err.message ? err.message : String(err);
+    logger.error(`Unhandled error id=${req.id} ${req.method} ${req.path}: ${message}`, {
+      requestId: req.id,
+      method: req.method,
+      path: req.path,
+      userId: req.user ? req.user.id : undefined,
+      stack: err && err.stack ? err.stack : undefined,
+    });
+    if (metrics) metrics.recordError({ requestId: req.id, method: req.method, path: req.path, message });
+    if (errorPage && !req.path.startsWith('/api/') && req.method === 'GET') {
+      const html = errorPage.replace('{{requestId}}', String(req.id).replace(/[^a-zA-Z0-9-]/g, ''));
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.end(html);
+      return;
+    }
     res.status(500).json({
       error: {
         code: 'INTERNAL_ERROR',

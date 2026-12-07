@@ -8,7 +8,7 @@ const AVAILABILITY_LABELS = {
   flexible: 'Flexible',
 };
 
-function registerMetaRoutes(router, { db, lookups, startedAt, config }) {
+function registerMetaRoutes(router, { db, lookups, startedAt, config, metrics }) {
   // NFR5: checked by the uptime workflow and by the CD job after each deploy.
   router.get('/health', (req, res) => {
     let database = 'ok';
@@ -24,6 +24,8 @@ function registerMetaRoutes(router, { db, lookups, startedAt, config }) {
       version: config.version,
       commit: config.commit,
       uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
+      // MFEN-13: traffic, error rate, latency and the last server error since this process started.
+      metrics: metrics ? metrics.snapshot() : undefined,
     });
   });
 

@@ -45,8 +45,8 @@ const { registerSafetyRoutes } = require('./controllers/safetyController');
 const { registerPageRoutes } = require('./controllers/pageController');
 
 const mw = require('./middleware');
-
-const silentLogger = { info() {}, warn() {}, error() {} };
+const { silentLogger } = require('./lib/logger');
+const { Metrics } = require('./lib/metrics');
 
 /**
  * @param {object} options
@@ -56,6 +56,7 @@ const silentLogger = { info() {}, warn() {}, error() {} };
  * @param {{now:() => number}} [options.clock]
  * @param {{hashPassword:Function, verifyPassword:Function}} [options.hasher]
  * @param {{info:Function, warn:Function, error:Function}} [options.logger]
+ * @param {import('./lib/metrics').Metrics} [options.metrics] request metrics shown on /health
  */
 function createApp({
   config,
@@ -64,6 +65,7 @@ function createApp({
   clock = { now: () => Date.now() },
   hasher = password,
   logger = silentLogger,
+  metrics = new Metrics(),
 }) {
   seedReferenceData(db);
 
@@ -88,14 +90,14 @@ function createApp({
   const messageService = new MessageService({ messages, profiles, listings, clock, config, safety: safetyService });
 
   const deps = {
-    config, db, lookups, authService, profileService, searchService, listingService, messageService, safetyService, startedAt: Date.now(),
+    config, db, lookups, authService, profileService, searchService, listingService, messageService, safetyService, metrics, startedAt: Date.now(),
   };
 
   // HTTP pipeline (controllers + middleware)
   const router = new Router();
   router.use(mw.requestContext());
   router.use(mw.securityHeaders(config));
-  router.use(mw.requestLogger(logger));
+  router.use(mw.requestLogger(logger, metrics));
   router.use(staticFiles(config.publicDir));
   router.use('/api', mw.jsonBody());
   router.use(mw.loadSession(authService));
@@ -109,13 +111,14 @@ function createApp({
   registerSafetyRoutes(router, deps);
   registerPageRoutes(router, deps);
 
-  router.use(mw.errorHandler(logger));
+  router.use(mw.errorHandler(logger, { metrics, publicDir: config.publicDir }));
   const notFound = mw.notFound(config.publicDir);
 
   const handler = (req, res) => router.handle(req, res, notFound);
   return {
     handler,
     db,
+    metrics,
     services: { authService, profileService, searchService, listingService, messageService, safetyService },
     repositories: { users, profiles, lookups, listings, messages },
   };
