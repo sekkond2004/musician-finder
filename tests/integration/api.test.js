@@ -347,3 +347,60 @@ describe('error handling', () => {
     }
   });
 });
+
+describe('monitoring (MFEN-13)', () => {
+  it('reports request metrics and the last error on /health, and serves a friendly 500 page', async () => {
+    const config = { ...loadConfig({}), databasePath: ':memory:' };
+    const brokenDb = openDatabase(':memory:');
+    const logged = [];
+    const logger = { info() {}, warn() {}, error: (msg, fields) => logged.push({ msg, fields }) };
+    const app = createApp({ config, db: brokenDb, hasher: fastHasher, logger });
+    const local = http.createServer(app.handler);
+    await new Promise((r) => local.listen(0, r));
+    const prevBase = baseUrl;
+    baseUrl = `http://127.0.0.1:${local.address().port}`;
+    try {
+      const c = client();
+      await c.request('/api/auth/register', { method: 'POST', body: { email: 'm@example.com', password: 'm-password' } });
+      await c.request('/api/profile', { method: 'PUT', body: profileBody() });
+      brokenDb.exec('DROP TABLE listing_genres');
+      const page = await c.request('/listings');
+      assert.equal(page.status, 200, 'static pages still load');
+      // Posting a listing writes to the dropped table, so it fails like a real bug would.
+      const api = await c.request('/api/listings', {
+        method: 'POST',
+        body: { title: 'Trio', instrumentId: 4, genreIds: [1], zip: '60614', description: 'Needs bass.' },
+      });
+      assert.equal(api.status, 500);
+      const { requestId } = api.json.error;
+
+      // Structured error log with request id, path, user and stack — never sent to the client.
+      const entry = logged.find((l) => l.fields && l.fields.requestId === requestId);
+      assert.ok(entry, 'error is logged with its request id');
+      assert.equal(entry.fields.path, '/api/listings');
+      assert.ok(entry.fields.userId);
+      assert.match(entry.fields.stack, /listing_genres/);
+      assert.doesNotMatch(api.text, /listing_genres|stack/);
+
+      const health = await c.request('/health');
+      const { metrics } = health.json;
+      assert.ok(metrics.requests >= 4);
+      assert.equal(metrics.byStatus['5xx'], 1);
+      assert.ok(metrics.errorRatePercent > 0);
+      assert.equal(metrics.lastError.requestId, requestId);
+      assert.ok(metrics.latencyMs.p95 >= metrics.latencyMs.p50);
+
+      // Page requests that fail get the HTML error page with a reference, not JSON.
+      brokenDb.exec('DROP TABLE sessions');
+      const broken = await c.request('/dashboard');
+      assert.equal(broken.status, 500);
+      assert.match(broken.headers.get('content-type'), /text\/html/);
+      assert.match(broken.text, /Something went wrong on our side/);
+      assert.match(broken.text, /<code>[0-9a-f-]{36}<\/code>/);
+      assert.doesNotMatch(broken.text, /sessions|stack|\{\{requestId\}\}/);
+    } finally {
+      baseUrl = prevBase;
+      local.close();
+    }
+  });
+});
