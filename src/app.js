@@ -24,18 +24,21 @@ const { LoginAttemptRepository } = require('./repositories/loginAttemptRepositor
 const { LookupRepository } = require('./repositories/lookupRepository');
 const { ProfileRepository } = require('./repositories/profileRepository');
 const { ListingRepository } = require('./repositories/listingRepository');
+const { MessageRepository } = require('./repositories/messageRepository');
 
 const { AuthService } = require('./services/authService');
 const { GeocodingService } = require('./services/geocodingService');
 const { ProfileService } = require('./services/profileService');
 const { SearchService } = require('./services/searchService');
 const { ListingService } = require('./services/listingService');
+const { MessageService } = require('./services/messageService');
 
 const { registerMetaRoutes } = require('./controllers/metaController');
 const { registerAuthRoutes } = require('./controllers/authController');
 const { registerProfileRoutes } = require('./controllers/profileController');
 const { registerSearchRoutes } = require('./controllers/searchController');
 const { registerListingRoutes } = require('./controllers/listingController');
+const { registerMessageRoutes } = require('./controllers/messageController');
 const { registerPageRoutes } = require('./controllers/pageController');
 
 const mw = require('./middleware');
@@ -68,6 +71,7 @@ function createApp({
   const lookups = new LookupRepository(db);
   const profiles = new ProfileRepository(db);
   const listings = new ListingRepository(db);
+  const messages = new MessageRepository(db);
 
   // Services (business logic)
   const authService = new AuthService({ users, sessions, loginAttempts, hasher, clock, config });
@@ -75,9 +79,10 @@ function createApp({
   const profileService = new ProfileService({ profiles, lookups, geocoder });
   const searchService = new SearchService({ profiles });
   const listingService = new ListingService({ listings, profiles, lookups, geocoder, clock });
+  const messageService = new MessageService({ messages, profiles, listings, clock, config });
 
   const deps = {
-    config, db, lookups, authService, profileService, searchService, listingService, startedAt: Date.now(),
+    config, db, lookups, authService, profileService, searchService, listingService, messageService, startedAt: Date.now(),
   };
 
   // HTTP pipeline (controllers + middleware)
@@ -94,6 +99,7 @@ function createApp({
   registerProfileRoutes(router, deps);
   registerSearchRoutes(router, deps);
   registerListingRoutes(router, deps);
+  registerMessageRoutes(router, deps);
   registerPageRoutes(router, deps);
 
   router.use(mw.errorHandler(logger));
@@ -103,8 +109,8 @@ function createApp({
   return {
     handler,
     db,
-    services: { authService, profileService, searchService, listingService },
-    repositories: { users, profiles, lookups, listings },
+    services: { authService, profileService, searchService, listingService, messageService },
+    repositories: { users, profiles, lookups, listings, messages },
   };
 }
 

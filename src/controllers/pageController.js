@@ -25,6 +25,9 @@ function registerPageRoutes(router, { config }) {
   router.get('/listings/mine', requirePageAuth, page('listings-mine.html'));
   router.get('/listings/:id', requirePageAuth, page('listing.html'));
   router.get('/listings/:id/edit', requirePageAuth, page('listing-edit.html'));
+  router.get('/messages', requirePageAuth, page('inbox.html'));
+  router.get('/messages/new', requirePageAuth, page('conversation.html'));
+  router.get('/messages/:id', requirePageAuth, page('conversation.html'));
 }
 
 module.exports = { registerPageRoutes };
