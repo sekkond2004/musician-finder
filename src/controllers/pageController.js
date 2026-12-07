@@ -28,6 +28,7 @@ function registerPageRoutes(router, { config }) {
   router.get('/messages', requirePageAuth, page('inbox.html'));
   router.get('/messages/new', requirePageAuth, page('conversation.html'));
   router.get('/messages/:id', requirePageAuth, page('conversation.html'));
+  router.get('/settings', requirePageAuth, page('settings.html'));
 }
 
 module.exports = { registerPageRoutes };

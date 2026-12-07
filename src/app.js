@@ -25,6 +25,7 @@ const { LookupRepository } = require('./repositories/lookupRepository');
 const { ProfileRepository } = require('./repositories/profileRepository');
 const { ListingRepository } = require('./repositories/listingRepository');
 const { MessageRepository } = require('./repositories/messageRepository');
+const { SafetyRepository } = require('./repositories/safetyRepository');
 
 const { AuthService } = require('./services/authService');
 const { GeocodingService } = require('./services/geocodingService');
@@ -32,6 +33,7 @@ const { ProfileService } = require('./services/profileService');
 const { SearchService } = require('./services/searchService');
 const { ListingService } = require('./services/listingService');
 const { MessageService } = require('./services/messageService');
+const { SafetyService } = require('./services/safetyService');
 
 const { registerMetaRoutes } = require('./controllers/metaController');
 const { registerAuthRoutes } = require('./controllers/authController');
@@ -39,6 +41,7 @@ const { registerProfileRoutes } = require('./controllers/profileController');
 const { registerSearchRoutes } = require('./controllers/searchController');
 const { registerListingRoutes } = require('./controllers/listingController');
 const { registerMessageRoutes } = require('./controllers/messageController');
+const { registerSafetyRoutes } = require('./controllers/safetyController');
 const { registerPageRoutes } = require('./controllers/pageController');
 
 const mw = require('./middleware');
@@ -72,17 +75,20 @@ function createApp({
   const profiles = new ProfileRepository(db);
   const listings = new ListingRepository(db);
   const messages = new MessageRepository(db);
+  const safetyRepo = new SafetyRepository(db);
 
-  // Services (business logic)
+  // Services (business logic). SafetyService is created first because search,
+  // profiles, listings and messaging all ask it about blocks (US-10).
+  const safetyService = new SafetyService({ safety: safetyRepo, profiles, clock });
   const authService = new AuthService({ users, sessions, loginAttempts, hasher, clock, config });
   const geocoder = new GeocodingService({ lookups, fetchFn, enabled: config.zipLookupEnabled });
-  const profileService = new ProfileService({ profiles, lookups, geocoder });
-  const searchService = new SearchService({ profiles });
-  const listingService = new ListingService({ listings, profiles, lookups, geocoder, clock });
-  const messageService = new MessageService({ messages, profiles, listings, clock, config });
+  const profileService = new ProfileService({ profiles, lookups, geocoder, safety: safetyService });
+  const searchService = new SearchService({ profiles, safety: safetyService });
+  const listingService = new ListingService({ listings, profiles, lookups, geocoder, clock, safety: safetyService });
+  const messageService = new MessageService({ messages, profiles, listings, clock, config, safety: safetyService });
 
   const deps = {
-    config, db, lookups, authService, profileService, searchService, listingService, messageService, startedAt: Date.now(),
+    config, db, lookups, authService, profileService, searchService, listingService, messageService, safetyService, startedAt: Date.now(),
   };
 
   // HTTP pipeline (controllers + middleware)
@@ -100,6 +106,7 @@ function createApp({
   registerSearchRoutes(router, deps);
   registerListingRoutes(router, deps);
   registerMessageRoutes(router, deps);
+  registerSafetyRoutes(router, deps);
   registerPageRoutes(router, deps);
 
   router.use(mw.errorHandler(logger));
@@ -109,7 +116,7 @@ function createApp({
   return {
     handler,
     db,
-    services: { authService, profileService, searchService, listingService, messageService },
+    services: { authService, profileService, searchService, listingService, messageService, safetyService },
     repositories: { users, profiles, lookups, listings, messages },
   };
 }
