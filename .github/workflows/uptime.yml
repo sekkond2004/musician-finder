@@ -1,0 +1,72 @@
+# Uptime monitor (MFEN-13)
+#
+# Every 30 minutes, check that the live site answers /health with status "ok".
+# If it doesn't, the run fails (GitHub emails the repo owner) and an issue
+# labelled "outage" is opened — or updated if one is already open. When the
+# site is healthy again, the open outage issue is closed automatically.
+#
+# Planned as UptimeRobot; a scheduled workflow keeps monitoring in the repo
+# with the rest of the pipeline. Render's free instance sleeps after 15 idle
+# minutes, so each check allows a 90-second cold start before failing.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check /health
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      APP_URL: https://musician-finder.onrender.com
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Request /health (3 tries)
+        id: health
+        run: |
+          for attempt in 1 2 3; do
+            code=$(curl -s -o health.json -w '%{http_code}' --max-time 90 "$APP_URL/health" || echo 000)
+            status=$(jq -r '.status // "unreachable"' health.json 2>/dev/null || echo unreachable)
+            echo "attempt $attempt: HTTP $code, status=$status"
+            if [ "$code" = "200" ] && [ "$status" = "ok" ]; then
+              jq '{status, version, commit, uptimeSeconds, metrics: (.metrics | {requests, errorRatePercent, latencyMs, lastError})}' health.json
+              echo "healthy=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "healthy=false" >> "$GITHUB_OUTPUT"
+          echo "detail=HTTP $code, status=$status" >> "$GITHUB_OUTPUT"
+
+      - name: Close the outage issue after recovery
+        if: steps.health.outputs.healthy == 'true'
+        run: |
+          for n in $(gh issue list --label outage --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "Recovered: $APP_URL/health is ok again ($(date -u +%FT%TZ))."
+          done
+
+      - name: Open or update the outage issue
+        if: steps.health.outputs.healthy != 'true'
+        run: |
+          gh label create outage --color B60205 --description "Live site failed its health check" 2>/dev/null || true
+          body="$APP_URL/health failed at $(date -u +%FT%TZ): ${{ steps.health.outputs.detail }}. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. See docs/monitoring.md for the runbook."
+          existing=$(gh issue list --label outage --state open --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "Outage: live site failed its health check" --label outage --body "$body"
+          fi
+          echo "::error::$APP_URL/health is failing (${{ steps.health.outputs.detail }})"
+          exit 1
