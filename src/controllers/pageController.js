@@ -19,6 +19,12 @@ function registerPageRoutes(router, { config }) {
   router.get('/profile/edit', requirePageAuth, page('profile-edit.html'));
   router.get('/search', requirePageAuth, page('search.html'));
   router.get('/musicians/:id', requirePageAuth, page('musician.html'));
+  // Listings: fixed paths before /listings/:id so "new" and "mine" aren't read as ids.
+  router.get('/listings', requirePageAuth, page('listings.html'));
+  router.get('/listings/new', requirePageAuth, page('listing-edit.html'));
+  router.get('/listings/mine', requirePageAuth, page('listings-mine.html'));
+  router.get('/listings/:id', requirePageAuth, page('listing.html'));
+  router.get('/listings/:id/edit', requirePageAuth, page('listing-edit.html'));
 }
 
 module.exports = { registerPageRoutes };

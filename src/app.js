@@ -23,16 +23,19 @@ const { SessionRepository } = require('./repositories/sessionRepository');
 const { LoginAttemptRepository } = require('./repositories/loginAttemptRepository');
 const { LookupRepository } = require('./repositories/lookupRepository');
 const { ProfileRepository } = require('./repositories/profileRepository');
+const { ListingRepository } = require('./repositories/listingRepository');
 
 const { AuthService } = require('./services/authService');
 const { GeocodingService } = require('./services/geocodingService');
 const { ProfileService } = require('./services/profileService');
 const { SearchService } = require('./services/searchService');
+const { ListingService } = require('./services/listingService');
 
 const { registerMetaRoutes } = require('./controllers/metaController');
 const { registerAuthRoutes } = require('./controllers/authController');
 const { registerProfileRoutes } = require('./controllers/profileController');
 const { registerSearchRoutes } = require('./controllers/searchController');
+const { registerListingRoutes } = require('./controllers/listingController');
 const { registerPageRoutes } = require('./controllers/pageController');
 
 const mw = require('./middleware');
@@ -64,14 +67,18 @@ function createApp({
   const loginAttempts = new LoginAttemptRepository(db);
   const lookups = new LookupRepository(db);
   const profiles = new ProfileRepository(db);
+  const listings = new ListingRepository(db);
 
   // Services (business logic)
   const authService = new AuthService({ users, sessions, loginAttempts, hasher, clock, config });
   const geocoder = new GeocodingService({ lookups, fetchFn, enabled: config.zipLookupEnabled });
   const profileService = new ProfileService({ profiles, lookups, geocoder });
   const searchService = new SearchService({ profiles });
+  const listingService = new ListingService({ listings, profiles, lookups, geocoder, clock });
 
-  const deps = { config, db, lookups, authService, profileService, searchService, startedAt: Date.now() };
+  const deps = {
+    config, db, lookups, authService, profileService, searchService, listingService, startedAt: Date.now(),
+  };
 
   // HTTP pipeline (controllers + middleware)
   const router = new Router();
@@ -86,13 +93,19 @@ function createApp({
   registerAuthRoutes(router, deps);
   registerProfileRoutes(router, deps);
   registerSearchRoutes(router, deps);
+  registerListingRoutes(router, deps);
   registerPageRoutes(router, deps);
 
   router.use(mw.errorHandler(logger));
   const notFound = mw.notFound(config.publicDir);
 
   const handler = (req, res) => router.handle(req, res, notFound);
-  return { handler, db, services: { authService, profileService, searchService }, repositories: { users, profiles, lookups } };
+  return {
+    handler,
+    db,
+    services: { authService, profileService, searchService, listingService },
+    repositories: { users, profiles, lookups, listings },
+  };
 }
 
 module.exports = { createApp };

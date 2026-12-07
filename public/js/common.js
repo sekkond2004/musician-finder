@@ -67,6 +67,31 @@
     return miles === 1 ? '1 mile away' : miles + ' miles away';
   };
 
+  /** "Dec 6, 2026" for an ISO timestamp, in the visitor's locale. */
+  MF.formatDate = function formatDate(iso) {
+    if (!iso) return '';
+    return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  };
+
+  /** One listing as a result card (used by the listings search and "My listings"). */
+  MF.listingCard = function listingCard(l, { showStatus = false, actions = '' } = {}) {
+    const genres = l.genres.map((g) => `<span class="tag">${MF.escape(g.name)}</span>`).join('');
+    let badge = '';
+    if (showStatus) badge = `<span class="status-badge ${l.status}">${l.status === 'open' ? 'Open' : 'Closed'}</span>`;
+    else if (l.isOwner) badge = '<span class="status-badge mine">Your listing</span>';
+    return `<li class="card listing-result">
+      <div class="listing-meta">${badge}<span class="small muted">Posted ${MF.escape(MF.formatDate(l.postedAt))}</span></div>
+      <a class="listing-title" href="/listings/${l.id}">${MF.escape(l.title)}</a>
+      <div class="tags"><span class="tag inst">Needs: ${MF.escape(l.instrument.name)}</span>${genres}</div>
+      <p class="small">${MF.escape(l.description)}</p>
+      <div class="listing-foot">
+        <span class="small">Posted by <a href="/musicians/${l.owner.id}">${MF.escape(l.owner.displayName)}</a></span>
+        <span class="distance">${MF.escape(MF.distanceLabel(l.distanceMiles))}</span>
+      </div>
+      ${actions}
+    </li>`;
+  };
+
   let optionsPromise;
   MF.options = function options() {
     if (!optionsPromise) optionsPromise = MF.api('/api/options');
@@ -127,12 +152,13 @@
     if (!nav) return;
     const here = window.location.pathname;
     const link = (href, label) =>
-      `<a href="${href}"${here === href ? ' aria-current="page"' : ''}>${label}</a>`;
+      `<a href="${href}"${here === href || (href !== '/' && here.startsWith(href + '/')) ? ' aria-current="page"' : ''}>${label}</a>`;
     if (me) {
       const profileHref = me.hasProfile ? `/musicians/${me.user.id}` : '/profile/edit';
       nav.innerHTML =
         link('/dashboard', 'Dashboard') +
         link('/search', 'Find musicians') +
+        link('/listings', 'Listings') +
         link(profileHref, 'My profile') +
         '<button type="button" class="linklike" id="logout-btn">Log out</button>';
       document.getElementById('logout-btn').addEventListener('click', MF.logout);

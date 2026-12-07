@@ -32,6 +32,21 @@ const BIO_SNIPPETS = [
   'Weekend warrior looking for a fun project.',
 ];
 
+const LISTING_BANDS = [
+  'Blues trio', 'Garage rock four-piece', 'Jazz quartet', 'Indie pop band', 'Funk collective',
+  'Wedding & party cover band', 'Punk band', 'Folk duo', 'Metal project', 'Church worship team',
+  'Latin dance band', 'Hip-hop live band',
+];
+const LISTING_DETAILS = [
+  'We rehearse once a week in a shared practice space and play a couple of shows a month.',
+  'Mostly originals with a few covers. We have a demo recorded and want to start gigging.',
+  'Paid gigs most weekends; reading charts is a plus.',
+  'Laid-back group, no egos. We just want to play good music and have fun.',
+  'Looking for someone reliable who can commit to Tuesday evening rehearsals.',
+  'We have a PA and a van. Bring your own instrument and amp.',
+];
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** Small deterministic PRNG so every seed run creates the same demo data. */
 function mulberry32(seed) {
   let a = seed;
@@ -56,6 +71,7 @@ function seedReferenceData(db) {
 }
 
 function resetUserData(db) {
+  db.exec('DELETE FROM listing_genres; DELETE FROM listings;');
   db.exec('DELETE FROM sessions; DELETE FROM login_attempts; DELETE FROM profile_genres; DELETE FROM profile_instruments; DELETE FROM profiles; DELETE FROM users;');
 }
 
@@ -91,6 +107,32 @@ async function seedDemoMusicians(db, { count = 60, seed = 42 } = {}) {
     'INSERT OR IGNORE INTO profile_instruments (profile_id, instrument_id, skill_level) VALUES (?, ?, ?)',
   );
   const insertGenre = db.prepare('INSERT OR IGNORE INTO profile_genres (profile_id, genre_id) VALUES (?, ?)');
+  const insertListing = db.prepare(
+    `INSERT INTO listings (owner_id, title, instrument_id, description, zip, latitude, longitude, status, created_at, updated_at, closed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const insertListingGenre = db.prepare('INSERT OR IGNORE INTO listing_genres (listing_id, genre_id) VALUES (?, ?)');
+  const now = Date.now();
+
+  /** A band listing posted `daysAgo` days ago (US-6 demo data). */
+  const createListing = ({ ownerId, zip, instrument, genreIds, daysAgo, status = 'open' }) => {
+    const band = pick(LISTING_BANDS);
+    const createdAt = now - daysAgo * DAY_MS;
+    const result = insertListing.run(
+      ownerId,
+      `${band} looking for ${/^[AEIOU]/.test(instrument.name) ? 'an' : 'a'} ${instrument.name.includes('/') ? instrument.name : instrument.name.toLowerCase()} player`,
+      instrument.id,
+      `${band} based nearby. ${pick(LISTING_DETAILS)} ${pick(LISTING_DETAILS)}`,
+      zip.zip,
+      zip.latitude,
+      zip.longitude,
+      status,
+      createdAt,
+      createdAt,
+      status === 'closed' ? createdAt + DAY_MS : null,
+    );
+    genreIds.forEach((g) => insertListingGenre.run(Number(result.lastInsertRowid), g));
+  };
 
   const createMusician = ({ email, name, zip, bio, insts, genreIds, availability, links }) => {
     insertUser.run(email, sharedHash);
@@ -98,12 +140,13 @@ async function seedDemoMusicians(db, { count = 60, seed = 42 } = {}) {
     insertProfile.run(userId, name, bio, zip.zip, zip.latitude, zip.longitude, JSON.stringify(availability), JSON.stringify(links));
     insts.forEach((i) => insertInstrument.run(userId, i.id, i.skillLevel));
     genreIds.forEach((g) => insertGenre.run(userId, g));
+    return userId;
   };
 
   transaction(db, () => {
     const loop = zips.find((z) => z.zip === '60601') || zips[0];
     const drums = instruments.find((i) => i.name === 'Drums') || instruments[0];
-    createMusician({
+    const demoId = createMusician({
       email: DEMO_ACCOUNT.email,
       name: DEMO_ACCOUNT.name,
       zip: loop,
@@ -128,6 +171,24 @@ async function seedDemoMusicians(db, { count = 60, seed = 42 } = {}) {
         links: rand() < 0.4 ? [`https://soundcloud.com/demo-musician-${n}`] : [],
       });
     }
+
+    // About one listing for every four musicians (at least 8), plus one open and
+    // one closed listing owned by the demo account so graders can try edit/close.
+    const seededIds = db.prepare("SELECT id FROM users WHERE email LIKE '%@seed.musicianfinder.test'").all();
+    const listingCount = Math.min(seededIds.length, Math.max(8, Math.round(count / 4)));
+    for (let n = 0; n < listingCount; n += 1) {
+      createListing({
+        ownerId: seededIds[n].id,
+        zip: pick(zips),
+        instrument: pick(instruments),
+        genreIds: pickSome(genres, 1, 3),
+        daysAgo: Math.floor(rand() * 30),
+      });
+    }
+    const bass = instruments.find((i) => i.name === 'Bass') || instruments[0];
+    const vocals = instruments.find((i) => i.name === 'Vocals') || instruments[0];
+    createListing({ ownerId: demoId, zip: loop, instrument: bass, genreIds: genres.slice(0, 2), daysAgo: 2 });
+    createListing({ ownerId: demoId, zip: loop, instrument: vocals, genreIds: [genres[1]], daysAgo: 20, status: 'closed' });
   });
 
   return count + 1;

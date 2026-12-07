@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Post a listing — Musician Finder</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body data-auth="required">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">♪</span> Musician Finder</a>
+      <nav class="site-nav" id="site-nav" aria-label="Main"></nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="medium">
+      <h1 id="page-title">Post a "looking for" listing</h1>
+      <p class="lede">Tell local musicians what your band needs. Fields marked * are required. The ZIP code is only used to work out distance — it's never shown.</p>
+
+      <div class="alert alert-info" id="profile-required" hidden>
+        Set up your profile first — every listing links to the poster's profile. <a href="/profile/edit">Set up your profile</a>.
+      </div>
+
+      <form class="card stack" id="listing-form" novalidate hidden>
+        <div class="alert alert-error" id="form-alert" role="alert"></div>
+
+        <div>
+          <label for="title">Title * <span class="hint">e.g. "Blues trio needs a bassist for weekend gigs".</span></label>
+          <input type="text" id="title" name="title" maxlength="80" required>
+          <div class="field-error" data-error-for="title"></div>
+        </div>
+
+        <div>
+          <label for="instrumentId">Instrument needed *</label>
+          <select id="instrumentId" name="instrumentId" required><option value="">Choose instrument…</option></select>
+          <div class="field-error" data-error-for="instrumentId"></div>
+        </div>
+
+        <fieldset>
+          <legend>Genres * <span class="hint">At least one, up to 5.</span></legend>
+          <div class="checks" id="genre-checks"></div>
+          <input type="hidden" name="genreIds">
+          <div class="field-error" data-error-for="genreIds"></div>
+        </fieldset>
+
+        <div>
+          <label for="zip">ZIP code * <span class="hint">Where the band rehearses. 5 digits.</span></label>
+          <input type="text" id="zip" name="zip" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required autocomplete="postal-code" style="max-width:160px">
+          <div class="field-error" data-error-for="zip"></div>
+        </div>
+
+        <div>
+          <label for="description">Description * <span class="hint">The band, your sound, rehearsal schedule, who you're looking for. Up to 1,000 characters.</span></label>
+          <textarea id="description" name="description" maxlength="1000" required></textarea>
+          <div class="hint" id="description-count" aria-live="polite">0 / 1000</div>
+          <div class="field-error" data-error-for="description"></div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn btn-primary" id="submit-btn">Post listing</button>
+          <a class="btn btn-secondary" href="/listings/mine" id="cancel-link">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <footer class="site-footer">Musician Finder · Sprint 1 MVP</footer>
+  <script src="/js/common.js"></script>
+  <script src="/js/listing-edit.js"></script>
+</body>
+</html>

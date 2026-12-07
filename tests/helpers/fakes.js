@@ -174,6 +174,62 @@ class FakeProfileRepository {
   }
 }
 
+class FakeListingRepository {
+  constructor(profiles) {
+    this.profiles = profiles; // to look up owner names like the SQL join does
+    this.rows = new Map();
+    this.nextId = 1;
+  }
+  hydrate(row) {
+    const owner = this.profiles ? this.profiles.findByUserId(row.ownerId) : null;
+    return {
+      ...row,
+      ownerName: owner ? owner.displayName : 'Former member',
+      instrument: { id: row.instrumentId, name: INSTRUMENTS.find((i) => i.id === row.instrumentId).name },
+      genres: row.genreIds.map((id) => GENRES.find((g) => g.id === id)),
+    };
+  }
+  create({ ownerId, title, instrumentId, description, zip, latitude, longitude, genreIds, now }) {
+    const id = this.nextId++;
+    this.rows.set(id, {
+      id, ownerId, title, instrumentId, description, zip, latitude, longitude, genreIds,
+      status: 'open', createdAt: now, updatedAt: now, closedAt: null,
+    });
+    return id;
+  }
+  update(id, fields) {
+    const row = this.rows.get(id);
+    Object.assign(row, { ...fields, updatedAt: fields.now });
+    delete row.now;
+  }
+  setStatus(id, status, now) {
+    Object.assign(this.rows.get(id), { status, closedAt: status === 'closed' ? now : null, updatedAt: now });
+  }
+  findById(id) {
+    const row = this.rows.get(id);
+    return row ? this.hydrate(row) : null;
+  }
+  findByOwner(ownerId) {
+    return [...this.rows.values()]
+      .filter((r) => r.ownerId === ownerId)
+      .sort((a, b) => (a.status === 'closed') - (b.status === 'closed') || b.createdAt - a.createdAt)
+      .map((r) => this.hydrate(r));
+  }
+  findOpenCandidates({ box, instrumentId, genreId, excludeOwnerIds = [] }) {
+    return [...this.rows.values()]
+      .filter(
+        (r) =>
+          r.status === 'open' &&
+          r.latitude >= box.minLat && r.latitude <= box.maxLat &&
+          r.longitude >= box.minLon && r.longitude <= box.maxLon &&
+          (!instrumentId || r.instrumentId === instrumentId) &&
+          (!genreId || r.genreIds.includes(genreId)) &&
+          !excludeOwnerIds.includes(r.ownerId),
+      )
+      .map((r) => this.hydrate(r));
+  }
+}
+
 /** A Response-like object for faking fetch(). */
 function fakeResponse(status, body) {
   return { status, ok: status >= 200 && status < 300, json: async () => body };
@@ -187,6 +243,7 @@ module.exports = {
   FakeLoginAttemptRepository,
   FakeLookupRepository,
   FakeProfileRepository,
+  FakeListingRepository,
   fakeResponse,
   INSTRUMENTS,
   GENRES,

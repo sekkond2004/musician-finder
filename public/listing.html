@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Listing — Musician Finder</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body data-auth="required">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">♪</span> Musician Finder</a>
+      <nav class="site-nav" id="site-nav" aria-label="Main"></nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="medium stack">
+      <p class="mt0"><a href="/listings" id="back-link">← Back to listings</a></p>
+      <div class="alert alert-success" id="notice" role="status"></div>
+      <div class="alert alert-error" id="load-error" role="alert"></div>
+
+      <article class="card stack" id="listing" hidden>
+        <div>
+          <div class="listing-meta">
+            <span class="status-badge" id="status"></span>
+            <span class="small muted" id="posted"></span>
+          </div>
+          <h1 id="title" class="mt0"></h1>
+          <div class="distance" id="distance"></div>
+        </div>
+
+        <dl class="details">
+          <dt>Looking for</dt>
+          <dd id="instrument"></dd>
+          <dt>Genres</dt>
+          <dd id="genres"></dd>
+          <dt>Posted by</dt>
+          <dd id="owner"></dd>
+          <dt>About the band</dt>
+          <dd id="description" class="prewrap"></dd>
+        </dl>
+
+        <div class="actions" id="actions"></div>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">Musician Finder · Sprint 1 MVP</footer>
+  <script src="/js/common.js"></script>
+  <script src="/js/listing.js"></script>
+</body>
+</html>
