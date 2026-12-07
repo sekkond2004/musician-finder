@@ -26,6 +26,11 @@ function loadConfig(env = process.env) {
       windowMs: 15 * 60 * 1000, // ...within 15 minutes...
       lockMs: 15 * 60 * 1000, // ...blocks login for 15 minutes
     },
+    messaging: {
+      maxLength: 2000, // US-8: a message is 1 to 2,000 characters
+      maxPerWindow: 30, // US-8: at most 30 messages...
+      windowMs: 60 * 60 * 1000, // ...per rolling hour
+    },
     publicDir: path.join(__dirname, '..', 'public'),
   };
 }
