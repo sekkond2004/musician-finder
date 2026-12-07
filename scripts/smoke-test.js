@@ -41,7 +41,8 @@ async function expectStatus(urlPath, status, check) {
   console.log(`  ✔ ${urlPath} → ${status}`);
 }
 
-async function login() {
+/** Signed-in checks with the demo account. Read-only apart from the session, so safe against production. */
+async function signedInChecks() {
   const res = await fetch(`${base}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -49,10 +50,52 @@ async function login() {
   });
   if (res.status !== 200) throw new Error(`demo login failed with ${res.status}`);
   const cookie = res.headers.get('set-cookie').split(';')[0];
-  const search = await fetch(`${base}/api/musicians?distance=50`, { headers: { Cookie: cookie } });
-  const data = await search.json();
-  if (search.status !== 200 || data.total < 1) throw new Error('search returned no demo musicians');
-  console.log(`  ✔ demo login + search → ${data.total} musicians`);
+  const get = async (urlPath) => {
+    const r = await fetch(base + urlPath, { headers: { Cookie: cookie } });
+    return { status: r.status, json: await r.json().catch(() => null) };
+  };
+  const post = async (urlPath, body) => {
+    const r = await fetch(base + urlPath, {
+      method: 'POST',
+      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { status: r.status, json: await r.json().catch(() => null) };
+  };
+  const check = (label, ok, detail = '') => {
+    if (!ok) throw new Error(`${label} ${detail}`.trim());
+    console.log(`  ✔ ${label}${detail ? ` → ${detail}` : ''}`);
+  };
+
+  const me = await get('/api/auth/me');
+  check('demo login + /api/auth/me', me.status === 200 && typeof me.json.unreadCount === 'number', `unread ${me.json.unreadCount}`);
+
+  const search = await get('/api/musicians?distance=50');
+  check('US-4 musician search', search.status === 200 && search.json.total > 0, `${search.json.total} musicians`);
+
+  const listings = await get('/api/listings?distance=50');
+  check('US-7 open listings', listings.status === 200 && listings.json.total > 0 && listings.json.results.every((l) => l.status === 'open'), `${listings.json.total} open`);
+
+  const mine = await get('/api/listings/mine');
+  check('US-6 my listings', mine.status === 200 && Array.isArray(mine.json.listings), `${mine.json.listings.length} listings`);
+
+  const inbox = await get('/api/conversations');
+  check('US-9 inbox', inbox.status === 200 && Array.isArray(inbox.json.conversations), `${inbox.json.conversations.length} conversations`);
+
+  const blocks = await get('/api/blocks');
+  check('US-10 settings block list', blocks.status === 200 && Array.isArray(blocks.json.blocked));
+
+  const opts = await get('/api/options');
+  check('US-10 report reasons', Array.isArray(opts.json.reportReasons) && opts.json.reportReasons.length >= 5);
+
+  // Error conditions: each must be rejected without changing any data.
+  check('bad listing filter → 400', (await get('/api/listings?distance=7')).status === 400);
+  const other = search.json.results[0];
+  check('empty message → 400', (await post('/api/messages', { recipientId: other.id, body: '   ' })).status === 400);
+  check('message to yourself → 400', (await post('/api/messages', { recipientId: me.json.user.id, body: 'hi' })).status === 400);
+  check('report without a reason → 400', (await post('/api/reports', { userId: other.id })).status === 400);
+  check('unknown listing → 404', (await get('/api/listings/999999')).status === 404);
+  check('signed-out inbox → 401', (await fetch(`${base}/api/conversations`)).status === 401);
 }
 
 async function main() {
@@ -86,7 +129,8 @@ async function main() {
     await expectStatus('/dashboard', 302);
     await expectStatus('/api/auth/me', 401);
     await expectStatus('/no-such-page', 404);
-    await login();
+    for (const page of ['/listings', '/messages', '/settings']) await expectStatus(page, 302);
+    await signedInChecks();
     console.log('Smoke test passed.');
   } finally {
     if (child) child.kill('SIGTERM');
